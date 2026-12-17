@@ -1,0 +1,70 @@
+--- a/pydantic_ai/workspaces/workspace.py
++++ b/pydantic_ai/workspaces/workspace.py
+@@ -67,0 +68,3 @@
++_SHELL_READ_PAGE_BYTES = 1024 * 1024
++"""Try larger pages for file reads. The first also tests whether the backend can capture that much output."""
++
+@@ -160,2 +163,6 @@
+-        for _ in range(_SHELL_READ_ATTEMPTS):
+-            entry = await self.stat(path)
++        for attempt in range(_SHELL_READ_ATTEMPTS):
++            try:
++                entry, first = await self._stat(path, read=attempt == 0)
++            except WorkspaceOutputLimitError:
++                # Don't trust a partial size header. Fall back to separate, smaller commands.
++                entry, first = await self._stat(path)
+@@ -171 +178 @@
+-                return await self._read_chunks(shlex.quote(path), size, path, 'read')
++                return await self._read_chunks(shlex.quote(path), size, path, 'read', first=first)
+@@ -173 +180,4 @@
+-                pass
++                # A backend may silently truncate the combined output, even if just the size line
++                # put it over the limit. Retry once with the original, separate commands.
++                if first is not None:
++                    size = None
+@@ -191,4 +201,7 @@
+-    async def _read_chunks(self, source: str, size: int, path: str, what: str) -> bytes:
+-        data = bytearray()
+-        # One command per chunk keeps each command's output under the backend's output limit.
+-        for index in range((size + _SHELL_READ_CHUNK_BYTES - 1) // _SHELL_READ_CHUNK_BYTES):
++    async def _read_chunks(self, source: str, size: int, path: str, what: str, *, first: str | None = None) -> bytes:
++        chunk_size = _SHELL_READ_PAGE_BYTES if first is not None else _SHELL_READ_CHUNK_BYTES
++        page = _decode(first, min(size, chunk_size), path) if first is not None else b''
++        if len(page) == size:
++            return page
++        data = bytearray(page)
++        for offset in range(len(page), size, chunk_size):
+@@ -197 +210 @@
+-                    f'dd if={source} bs={_SHELL_READ_CHUNK_BYTES} skip={index} count=1 2>/dev/null | base64',
++                    f'dd if={source} bs={chunk_size} skip={offset // chunk_size} count=1 2>/dev/null | base64',
+@@ -203 +216 @@
+-            data.extend(_decode(result.stdout, min(_SHELL_READ_CHUNK_BYTES, size - len(data)), path))
++            data.extend(_decode(result.stdout, min(chunk_size, size - offset), path))
+@@ -263,0 +277,4 @@
++        entry, _ = await self._stat(path)
++        return entry
++
++    async def _stat(self, path: str, *, read: bool = False) -> tuple[FileEntry, str | None]:
+@@ -264,0 +282,7 @@
++        # Return the first bounded page with the size to save a round trip even for small files.
++        page = ''
++        if read:
++            page = (
++                f' && if test -s {quoted_path}; then '
++                f'dd if={quoted_path} bs={_SHELL_READ_PAGE_BYTES} count=1 2>/dev/null | base64; fi'
++            )
+@@ -269 +293 @@
+-            f'test -r {quoted_path} || exit {_SHELL_EXIT_PERMISSION}; wc -c < {quoted_path}; '
++            f'test -r {quoted_path} || exit {_SHELL_EXIT_PERMISSION}; wc -c < {quoted_path}{page}; '
+@@ -275 +299,3 @@
+-        output = result.stdout.strip()
++        header, first = result.stdout, None
++        if read:
++            header, _, first = header.partition('\n')
+@@ -277,3 +303,3 @@
+-        if output == 'directory':
+-            return FileEntry(name=name, path=path, is_dir=True, size=None)
+-        return FileEntry(name=name, path=path, is_dir=False, size=_size(output, path))
++        if header.strip() == 'directory':
++            return FileEntry(name=name, path=path, is_dir=True, size=None), None
++        return FileEntry(name=name, path=path, is_dir=False, size=_size(header, path)), first
