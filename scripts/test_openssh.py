@@ -77,5 +77,6 @@ Subsystem sftp internal-sftp
 if __name__ == "__main__":
     if os.getuid() == 0:
         sys.exit("Run as an unprivileged Linux user")
-    with tempfile.TemporaryDirectory(prefix="workspace-test-", dir="/tmp") as directory:
+    # OpenSSH checks parents of AuthorizedKeysFile and rejects a world-writable /tmp.
+    with tempfile.TemporaryDirectory(prefix=".workspace-test-", dir=Path.home()) as directory:
         sys.exit(run(Path(directory)))
