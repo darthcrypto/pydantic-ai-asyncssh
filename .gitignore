@@ -1,0 +1,25 @@
+# Environments, caches and build products
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+build/
+dist/
+*.log
+
+# Local connection material and settings
+.env
+.env.*
+.ssh/
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+known_hosts*
+.DS_Store

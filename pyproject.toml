@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pydantic-ai-asyncssh"
+version = "0.1.0"
+description = "Persistent SSH commands and native SFTP files for Pydantic AI workspaces"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pydantic-ai-slim>=2.81.0,<3", "asyncssh>=2.24.2,<3", "anyio>=4.7,<5"]
+classifiers = ["Framework :: AsyncIO", "Typing :: Typed", "Operating System :: POSIX :: Linux"]
+
+[project.urls]
+Repository = "https://github.com/darthcrypto/pydantic-ai-asyncssh"
+Issues = "https://github.com/darthcrypto/pydantic-ai-asyncssh/issues"
+Benchmarks = "https://github.com/darthcrypto/pydantic-ai-asyncssh/tree/main/benchmarks"
+
+[project.optional-dependencies]
+harness = ["pydantic-ai-harness>=0.81.0,<0.82"]
+test = ["pydantic-ai-harness==0.81.0", "pydantic-ai-slim==2.81.0", "pytest>=8,<10", "pytest-cov>=6,<8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pydantic_ai_asyncssh"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/benchmarks", "/scripts", "README.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["integration: requires a disposable POSIX SSH test host"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src"]
