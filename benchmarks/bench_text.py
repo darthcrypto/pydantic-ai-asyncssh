@@ -367,7 +367,8 @@ async def main(options):
         ],
     )
     subprocess.run(["ssh", "-V"], check=True)
-    with tempfile.TemporaryDirectory(prefix="pyd-text-", dir="/tmp") as base:
+    # OpenSSH checks parents of AuthorizedKeysFile and rejects a world-writable /tmp.
+    with tempfile.TemporaryDirectory(prefix=".pyd-text-", dir=Path.home()) as base:
         async with sessions(Path(base)) as args:
             await measure(*args, options)
 
